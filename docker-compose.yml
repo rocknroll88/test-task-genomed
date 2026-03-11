@@ -1,0 +1,48 @@
+version: "3.9"
+
+services:
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: shortener-php
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./:/app
+    environment:
+      DB_DRIVER: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: yii2basic
+      DB_USER: yii2
+      DB_PASSWORD: yii2pass
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "if [ ! -d vendor ]; then composer install; fi &&
+      php -S 0.0.0.0:8080 -t web web/index.php"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: shortener-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: yii2basic
+      POSTGRES_USER: yii2
+      POSTGRES_PASSWORD: yii2pass
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yii2 -d yii2basic"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres_data:
